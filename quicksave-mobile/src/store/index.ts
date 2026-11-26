@@ -21,6 +21,7 @@ import networkReducer from './slices/networkSlice';
 import offlineQueueReducer from './slices/offlineQueueSlice';
 import chatReducer from './slices/chatSlice';
 import socketReducer from './slices/socketSlice';
+import investmentReducer from './slices/investmentSlice';
 // 1. Combine all your slices into one root reducer
 const rootReducer = combineReducers({
   auth: authReducer,
@@ -32,6 +33,7 @@ const rootReducer = combineReducers({
   offlineQueue: offlineQueueReducer,
   chat: chatReducer,
   socket: socketReducer,
+  investment: investmentReducer,
 });
 
 // 2. Configure Redux Persist

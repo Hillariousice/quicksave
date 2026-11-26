@@ -55,7 +55,16 @@ export default function TabLayout() {
         }}
       />
 
-      {/* 4. Profile Tab */}
+      {/* 4. Invest Tab */}
+      <Tabs.Screen
+        name="invest"
+        options={{
+          title: 'Invest',
+          tabBarIcon: ({ color }) => <Feather name="trending-up" size={24} color={color} />,
+        }}
+      />
+
+      {/* 5. Profile Tab */}
       <Tabs.Screen
         name="profile"
         options={{

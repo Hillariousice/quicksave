@@ -46,7 +46,13 @@ enum TransactionType {
   REFUND
   FEE
   FUNDING
-  SWAP 
+  SWAP
+  INVESTMENT_DEPOSIT
+  INVESTMENT_WITHDRAWAL
+  INVESTMENT_YIELD
+  BROKERAGE_BUY
+  BROKERAGE_SELL
+  DIVIDEND
 }
 
 enum TransactionStatus {
@@ -64,6 +70,9 @@ enum NotificationType {
   GROUP_INVITE
   GROUP_UPDATE
   SYSTEM
+  INVESTMENT_MATURED
+  INVESTMENT_YIELD_PAID
+  BROKERAGE_ORDER_FILLED
 }
 
 enum Frequency {
@@ -140,6 +149,8 @@ model User {
   systemRole     SystemRole  @default(USER)
   sessions Session[]
   supportTicket SupportTicket[]
+  investmentPositions InvestmentPosition[]
+  brokerageAccount    BrokerageAccount?
   
 
   @@map("users")
@@ -379,4 +390,146 @@ model PlatformConfig {
   groupCreationFee      Float    @default(500.0) // Flat NGN
   whitelistedIPs        Json     @default("[]")
   updatedAt             DateTime @updatedAt
+}
+
+enum InvestmentCategory {
+  FIXED_YIELD
+  TREASURY
+  MONEY_MARKET
+}
+
+enum InvestmentPositionStatus {
+  ACTIVE
+  MATURED
+  REDEEMED
+  CANCELLED
+}
+
+enum BrokerageOrderSide {
+  BUY
+  SELL
+}
+
+enum BrokerageOrderType {
+  MARKET
+  LIMIT
+}
+
+enum BrokerageOrderStatus {
+  PENDING
+  SUBMITTED
+  FILLED
+  PARTIALLY_FILLED
+  CANCELLED
+  REJECTED
+}
+
+model InvestmentPlan {
+  id                         String               @id @default(uuid())
+  name                       String               @unique
+  description                String?              @db.Text
+  category                   InvestmentCategory   @default(FIXED_YIELD)
+  currency                   Currency             @default(NGN)
+  annualYieldRate            Float                // APY in percent, e.g. 15.5
+  minAmount                  Float                @default(1000)
+  maxAmount                  Float?
+  lockDays                   Int                  @default(30) // 0 = flexible
+  earlyWithdrawalPenaltyRate Float                @default(0) // % of accrued yield forfeited
+  isActive                   Boolean              @default(true)
+  positions                  InvestmentPosition[]
+  createdAt                  DateTime             @default(now())
+  updatedAt                  DateTime             @updatedAt
+}
+
+model InvestmentPosition {
+  id            String                   @id @default(uuid())
+  userId        String
+  planId        String
+  principal     Float
+  accruedYield  Float                    @default(0)
+  currency      Currency                 @default(NGN)
+  status        InvestmentPositionStatus @default(ACTIVE)
+  startedAt     DateTime                 @default(now())
+  maturesAt     DateTime?
+  redeemedAt    DateTime?
+  lastAccruedAt DateTime                 @default(now())
+  reference     String                   @unique
+
+  user          User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan          InvestmentPlan           @relation(fields: [planId], references: [id])
+  yieldPayouts  YieldPayout[]
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+
+  @@index([userId, status])
+}
+
+model YieldPayout {
+  id         String             @id @default(uuid())
+  positionId String
+  amount     Float
+  currency   Currency
+  payoutDate DateTime           @default(now())
+  reference  String             @unique
+
+  position   InvestmentPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime           @default(now())
+
+  @@index([positionId])
+}
+
+model BrokerageAccount {
+  id                String             @id @default(uuid())
+  userId            String             @unique
+  provider          String             @default("MOCK") // "ALPACA" | "MOCK"
+  externalAccountId String             @unique
+  status            String             @default("ACTIVE")
+  cashBalanceUSD    Float              @default(0)
+  kycApproved       Boolean            @default(false)
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  holdings          BrokerageHolding[]
+  orders            BrokerageOrder[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+model BrokerageHolding {
+  id            String           @id @default(uuid())
+  accountId     String
+  symbol        String
+  assetName     String
+  assetClass    String           @default("US_EQUITY")
+  quantity      Float
+  avgEntryPrice Float
+  currentPrice  Float
+  marketValue   Float
+  unrealizedPl  Float            @default(0)
+  updatedAt     DateTime         @updatedAt
+
+  account       BrokerageAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, symbol])
+}
+
+model BrokerageOrder {
+  id              String               @id @default(uuid())
+  accountId       String
+  externalOrderId String?
+  symbol          String
+  side            BrokerageOrderSide
+  orderType       BrokerageOrderType   @default(MARKET)
+  quantity        Float?
+  notionalUSD     Float?
+  limitPrice      Float?
+  filledQty       Float                @default(0)
+  filledAvgPrice  Float?
+  status          BrokerageOrderStatus @default(PENDING)
+  reference       String               @unique
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  account         BrokerageAccount     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt(sort: Desc)])
 }

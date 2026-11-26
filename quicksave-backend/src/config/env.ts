@@ -68,6 +68,13 @@ SMTP_HOST: z.string({ message: "SMTP_HOST is required" }),
   SMTP_PASS: z.string({ message: "SMTP_PASS is required" }),
   SMTP_FROM: z.string().email().default("[EMAIL_ADDRESS]"),
 
+  // Brokerage (Alpaca optional — falls back to sandbox/mock provider when unset)
+  BROKERAGE_PROVIDER: z.enum(["auto", "alpaca", "mock"]).default("auto"),
+  ALPACA_API_KEY: z.string().optional(),
+  ALPACA_SECRET_KEY: z.string().optional(),
+  ALPACA_BASE_URL: z.string().url().default("https://paper-api.alpaca.markets"),
+  ALPACA_DATA_URL: z.string().url().default("https://data.alpaca.markets"),
+  ALPACA_WEBHOOK_SECRET: z.string().optional(),
 });
 
 //  const SmileIDConfigSchema = z.object({

@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation"; // 👉 Import NextAuth signOut
 import { 
   LayoutDashboard, Users, UsersRound, ArrowRightLeft, 
   Send, Settings, Shield, Ticket, LogOut, HelpCircle, 
-  X
+  X, TrendingUp
 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -20,6 +20,7 @@ const navItems = [
   { name: "MEMBERS", icon: Users, path: "/dashboard/members" },
   { name: "TRANSACTIONS", icon: ArrowRightLeft, path: "/dashboard/transactions" },
   { name: "PAYOUTS", icon: Send, path: "/dashboard/payouts" },
+  { name: "INVESTMENTS", icon: TrendingUp, path: "/dashboard/investments" },
   { name: "TICKETS", icon: Ticket, path: "/dashboard/tickets" }, // 👉 Added Tickets!
   { name: "SETTINGS", icon: Settings, path: "/dashboard/settings" },
 ];

@@ -4,6 +4,7 @@ import { logger } from '../config/logger';
 import prisma from '../config/database';
 import { sendEmail } from '../utils/email';
 import { payoutService } from '../services/payout.service';
+import { investmentService } from '../services/investment.service';
 
 export const schedulerQueue = new Queue('ajo-cron-scheduler', env.REDIS_URL, {
   redis: { maxRetriesPerRequest: null }
@@ -88,5 +89,17 @@ export const initScheduler = async () => {
     repeat: { cron: '0 12 * * *' } 
   });
 
+  // 4. Schedule Daily Fixed-Yield Accrual at 1:00 AM Server Time
+  await schedulerQueue.add('accrue-investment-yield', {}, {
+    repeat: { cron: '0 1 * * *' }
+  });
+
   logger.info('✅ Background Scheduler initialized. Cron jobs loaded into Redis.');
 };
+
+// --- ⚙️ JOB 3: DAILY INVESTMENT YIELD ACCRUAL ---
+schedulerQueue.process('accrue-investment-yield', async () => {
+  logger.info('📈 Running daily fixed-yield accrual...');
+  const result = await investmentService.accrueDailyYield();
+  logger.info({ processed: result.processed }, 'Daily fixed-yield accrual complete');
+});
