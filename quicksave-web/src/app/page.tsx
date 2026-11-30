@@ -10,7 +10,6 @@ import {
   TrendingUp,
   Landmark,
   Wallet,
-  ArrowRight,
   CheckCircle2,
   QrCode,
   X,
@@ -49,18 +48,9 @@ export default function HomePage() {
             <a href="#download" className="hover:text-white transition-colors">
               Download App
             </a>
-            <Link href="/auth/login" className="hover:text-white transition-colors">
-              Admin Console
-            </Link>
           </nav>
 
           <div className="flex items-center gap-3">
-            <Link
-              href="/auth/login"
-              className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-300 hover:text-white border border-gray-800 hover:border-gray-700 transition-colors"
-            >
-              Sign In
-            </Link>
             <a
               href="#download"
               className="px-4 py-2 rounded-lg text-sm font-bold bg-[#FF8C00] text-black hover:bg-[#e67e00] transition-colors inline-flex items-center gap-2"
@@ -155,15 +145,9 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-between border-t border-gray-800 text-sm">
-                <span className="text-gray-400">Managing the platform?</span>
-                <Link
-                  href="/auth/login"
-                  className="text-[#FF8C00] font-bold inline-flex items-center gap-1.5 hover:underline"
-                >
-                  Open Admin Console
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
+              <div className="pt-2 flex items-center justify-between border-t border-gray-800 text-xs text-gray-400">
+                <span>Protected by QuickSave Vault Security</span>
+                <span className="text-emerald-400 font-semibold">256-bit Encrypted</span>
               </div>
             </div>
           </div>
@@ -214,15 +198,12 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
           <span>© {new Date().getFullYear()} QuickSave. All rights reserved.</span>
           <div className="flex gap-6">
+            <a href="#features" className="hover:text-white">
+              Features
+            </a>
             <a href="#download" className="hover:text-white">
               Download Mobile App
             </a>
-            <Link href="/auth/login" className="hover:text-white">
-              Admin Login
-            </Link>
-            <Link href="/auth/signup" className="hover:text-white">
-              Admin Sign Up
-            </Link>
           </div>
         </div>
       </footer>
