@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   View, Text, StyleSheet, TouchableOpacity, TextInput, 
-  KeyboardAvoidingView, Platform, ActivityIndicator, useColorScheme, Alert 
+  KeyboardAvoidingView, Platform, ActivityIndicator, useColorScheme, Alert, 
+  Modal,
+  FlatList
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome5, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -28,7 +30,47 @@ export default function KycVerificationModal() {
   const [accountNumber, setAccountNumber] = useState('');
   const [bankCode, setBankCode] = useState(BANKS[0].code); // Default to Access Bank
   const [loading, setLoading] = useState(false);
+  const [fetchingData, setFetchingData] = useState(true);
+  const [availableBanks, setAvailableBanks] = useState<any[]>([]);
+  const [showBankModal, setShowBankModal] = useState(false);
+    const [resolvedName, setResolvedName] = useState<string | null>(null);
+    const [selectedBank, setSelectedBank] = useState<any>(null);
 
+   useEffect(() => {
+      const initializeData = async () => {
+        try {
+          setFetchingData(true);
+          
+          // 1. Fetch all available banks from Paystack via Backend
+          const allBanks = await UserService.getAvailableBanks();
+          setAvailableBanks(allBanks);
+  
+          // 2. Fetch the user's already saved bank details
+          const savedBanks = await UserService.getBanks();
+          
+          if (savedBanks && savedBanks.length > 0) {
+            const primaryAccount = savedBanks.find((b: any) => b.isDefault) || savedBanks[0];
+            
+            // Pre-fill the account number and name
+            setAccountNumber(primaryAccount.accountNumber);
+            setResolvedName(primaryAccount.accountName);
+  
+            // Find and set the bank object in the list to pre-fill the dropdown
+            const matchedBank = allBanks.find((b: any) => b.code === primaryAccount.bankCode);
+            if (matchedBank) {
+              setSelectedBank(matchedBank);
+            }
+          }
+        } catch (e) {
+          console.error("Failed to load bank data", e);
+        } finally {
+          setFetchingData(false);
+        }
+      };
+  
+      initializeData();
+    }, []);
+  
   const handleVerify = async () => {
     if (accountNumber.length < 10) {
       Alert.alert('Error', 'Please enter a valid 10-digit account number.');
@@ -60,6 +102,35 @@ export default function KycVerificationModal() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.background }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+       <Modal visible={showBankModal} animationType="slide" transparent={true}>
+              <View style={styles.modalOverlay}>
+                <View style={[styles.modalContent, { backgroundColor: theme.inputBg }]}>
+                  <View style={styles.modalHeader}>
+                    <Text style={[styles.title, { color: theme.text, fontSize: 18 }]}>Select Bank</Text>
+                    <TouchableOpacity onPress={() => setShowBankModal(false)}>
+                      <Feather name="x" size={24} color={theme.text} />
+                    </TouchableOpacity>
+                  </View>
+                  <FlatList
+                    data={availableBanks}
+                    keyExtractor={(item, index) => `${item.code}-${index}`}
+                    renderItem={({ item }) => (
+                      <TouchableOpacity 
+                        style={styles.bankItem}
+                        onPress={() => {
+                          setSelectedBank(item);
+                          setShowBankModal(false);
+                          // if (accountNumber.length === 10) verifyAndSave(accountNumber, item);
+                        }}
+                      >
+                        <Text style={{ color: theme.text, fontSize: 16 }}>{item.name}</Text>
+                      </TouchableOpacity>
+                    )}
+                  />
+                </View>
+              </View>
+            </Modal>
+      
       <View style={styles.container}>
         
         <View style={styles.dragIndicator} />
@@ -81,11 +152,11 @@ export default function KycVerificationModal() {
 
           {/* BANK SELECTOR */}
           <Text style={[styles.label, { color: theme.textSecondary }]}>SELECT BANK</Text>
-          <View style={[styles.inputContainer, { backgroundColor: theme.inputBg, marginBottom: 16 }]}>
-            <FontAwesome5 name="university" size={16} color={theme.textSecondary} style={{ marginRight: 12 }} />
+      <TouchableOpacity  style={[styles.inputContainer, { backgroundColor: theme.inputBg, marginBottom: 16 }]}  onPress={() => setShowBankModal(true)}>
+            <FontAwesome5 name="university" size={16}   color={selectedBank ? theme.text : theme.textSecondary } style={{ marginRight: 12 }} />
             {/* In a real app, use a proper Picker/Dropdown component here */}
-            <Text style={{ color: theme.text, flex: 1 }}>{BANKS.find(b => b.code === bankCode)?.name}</Text>
-          </View>
+            <Text style={{ color: theme.text, flex: 1 }}>{selectedBank ? selectedBank.name : 'Choose a bank'}</Text>
+ </TouchableOpacity>       
 
           {/* ACCOUNT NUMBER INPUT */}
           <Text style={[styles.label, { color: theme.textSecondary }]}>ACCOUNT NUMBER</Text>
@@ -144,4 +215,8 @@ const styles = StyleSheet.create({
   footer: { paddingBottom: 32, paddingTop: 16 },
   submitButton: { height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center' },
   submitButtonText: { color: '#111', fontSize: 16, fontWeight: 'bold' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { height: '70%', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  bankItem: { paddingVertical: 15, borderBottomWidth: 0.5, borderBottomColor: '#333' }
 });

@@ -8,36 +8,84 @@ import bcrypt from 'bcryptjs'
 
 export const getDashboardStats = catchAsync(async (req: Request, res: Response) => {
   const { range } = req.query; // '7', '30', '90', '365'
-  
-  // Calculate the Start Date
+
   const days = range ? parseInt(range as string) : 30;
   const startDate = new Date();
   startDate.setDate(startDate.getDate() - days);
 
-  // 1. Parallel queries with Date Filtering
   const [
-    newGroups, 
-    newUsers, 
+    newGroups,
+    newUsers,
     totalGroups,
     totalUsers,
-    recentTransactions
+    activeInvestments,
+    openTickets,
+    walletAgg,
+    investmentAgg,
+    payoutAgg,
+    rangeTransactions,
+    recentTransactions,
+    recentGroupsRaw,
+    recentMembersRaw,
   ] = await Promise.all([
-    // Count created within the selected range
     prisma.group.count({ where: { createdAt: { gte: startDate } } }),
     prisma.user.count({ where: { createdAt: { gte: startDate } } }),
-    
-    // Total platform counts (always total)
     prisma.group.count(),
     prisma.user.count(),
-
-    // Transactions within the range
-    prisma.transaction.findMany({ 
+    prisma.investmentPosition.count({ where: { status: { in: ['ACTIVE', 'MATURED'] } } }),
+    prisma.supportTicket.count({ where: { status: 'OPEN' } }),
+    prisma.wallet.aggregate({ _sum: { balance: true } }),
+    prisma.investmentPosition.aggregate({
+      where: { status: { in: ['ACTIVE', 'MATURED'] } },
+      _sum: { principal: true },
+    }),
+    prisma.transaction.aggregate({
+      where: { type: 'PAYOUT', status: 'SUCCESS' },
+      _sum: { amount: true },
+    }),
+    prisma.transaction.findMany({
+      where: { createdAt: { gte: startDate }, status: 'SUCCESS' },
+      select: { amount: true, type: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.transaction.findMany({
       where: { createdAt: { gte: startDate } },
-      take: 5, 
+      take: 5,
       orderBy: { createdAt: 'desc' },
-      include: { wallet: { include: { user: true } } }
-    })
+      include: { wallet: { include: { user: true } } },
+    }),
+    prisma.group.findMany({
+      take: 5,
+      orderBy: { createdAt: 'desc' },
+      include: { _count: { select: { members: true } } },
+    }),
+    prisma.user.findMany({
+      take: 5,
+      orderBy: { createdAt: 'desc' },
+    }),
   ]);
+
+  const totalPlatformSavings =
+    Number(walletAgg._sum.balance || 0) + Number(investmentAgg._sum.principal || 0);
+
+  // Bucket transactions into 4 periods across the selected date range
+  const bucketCount = 4;
+  const bucketMs = Math.max(1, days * 24 * 60 * 60 * 1000) / bucketCount;
+  const buckets = Array.from({ length: bucketCount }, (_, i) => ({
+    name: days <= 7 ? `DAY ${i * 2 + 1}` : `WEEK ${i + 1}`,
+    contributions: 0,
+    payouts: 0,
+  }));
+
+  for (const tx of rangeTransactions) {
+    const elapsed = tx.createdAt.getTime() - startDate.getTime();
+    const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor(elapsed / bucketMs)));
+    if (tx.type === 'CONTRIBUTION' || tx.type === 'FUNDING' || tx.type === 'INVESTMENT_DEPOSIT') {
+      buckets[idx].contributions += tx.amount;
+    } else if (tx.type === 'PAYOUT' || tx.type === 'WITHDRAWAL') {
+      buckets[idx].payouts += tx.amount;
+    }
+  }
 
   const dashboardData = {
     stats: {
@@ -45,24 +93,36 @@ export const getDashboardStats = catchAsync(async (req: Request, res: Response) 
       totalUsers,
       newGroupsInRange: newGroups,
       newUsersInRange: newUsers,
-      totalPlatformSavings: 12500000, 
+      totalPlatformSavings,
+      activeInvestments,
+      openTickets,
+      totalPayouts: Number(payoutAgg._sum.amount || 0),
     },
-    // In a real app, you would aggregate transactions by day here to build the chart
-    chartData: [
-      { name: 'WEEK 1', contributions: 4000, payouts: 2400 },
-      { name: 'WEEK 2', contributions: 1000, payouts: 1398 },
-      { name: 'WEEK 3', contributions: 2000, payouts: 9800 },
-      { name: 'WEEK 4', contributions: 2780, payouts: 3908 },
-    ],
-    // ... recentGroups and recentMembers mapping stays the same as before
-    recentTransactions: recentTransactions.map((tx: any)=> ({
+    chartData: buckets,
+    recentGroups: recentGroupsRaw.map((g: any) => ({
+      id: g.id,
+      name: g.name,
+      initial: g.name.charAt(0).toUpperCase(),
+      sub: `${g._count?.members || 0}/${g.maxCapacity} members • ${g.frequency}`,
+      time: timeAgoTwo(g.createdAt),
+    })),
+    recentMembers: recentMembersRaw.map((u: any) => ({
+      id: u.id,
+      name: `${u.firstName} ${u.lastName}`,
+      email: u.email,
+      initial: `${u.firstName?.charAt(0) || ''}${u.lastName?.charAt(0) || ''}`.toUpperCase(),
+      sub: `${u.email} • ${u.kycTier}`,
+      time: timeAgoTwo(u.createdAt),
+    })),
+    recentTransactions: recentTransactions.map((tx: any) => ({
       id: tx.id,
       member: tx.wallet?.user ? `${tx.wallet.user.firstName} ${tx.wallet.user.lastName}` : 'System',
+      email: tx.wallet?.user?.email || '',
       type: tx.type,
       amount: `₦${tx.amount.toLocaleString()}`,
-      date: tx.createdAt.toISOString(),
-      status: tx.status
-    }))
+      date: tx.createdAt.toISOString().split('T')[0],
+      status: tx.status,
+    })),
   };
 
   return sendSuccess(res, dashboardData, 'Dashboard stats retrieved', 200);

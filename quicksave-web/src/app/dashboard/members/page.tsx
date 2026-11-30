@@ -15,6 +15,8 @@ export default function MembersDirectoryPage() {
   const [data, setData] = useState<{ members: any[], stats: any } | null>(null);
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [newMember, setNewMember] = useState({ firstName: "", lastName: "", email: "", phone: "" });
+  const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
   const token = typeof window !== "undefined" ? localStorage.getItem("adminAccessToken") : null;
@@ -39,7 +41,7 @@ export default function MembersDirectoryPage() {
   // This waits 500ms after the user STOPS typing before firing the API request.
   useEffect(() => {
     if (!token) {
-      router.push("/login");
+      router.push("/auth/login");
       return;
     }
 
@@ -69,10 +71,69 @@ export default function MembersDirectoryPage() {
               <h2 className="text-xl font-bold">Register New Member</h2>
               <X className="cursor-pointer" onClick={() => setIsModalOpen(false)} />
             </div>
-            <form className="space-y-4">
-              <input placeholder="Full Name" className="w-full bg-gray-50 dark:bg-[#1A2126] border border-gray-800 p-3 rounded-lg text-sm" />
-              <input placeholder="Email Address" className="w-full bg-gray-50 dark:bg-[#1A2126] border border-gray-800 p-3 rounded-lg text-sm" />
-              <button className="w-full bg-[#FF8C00] text-black font-bold py-3 rounded-lg">Create Account</button>
+            <form
+              className="space-y-4"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!token) return;
+                setCreating(true);
+                try {
+                  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/members`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                    body: JSON.stringify(newMember),
+                  });
+                  const result = await res.json();
+                  if (res.ok && result.success) {
+                    setIsModalOpen(false);
+                    setNewMember({ firstName: "", lastName: "", email: "", phone: "" });
+                    fetchMembers(search, statusFilter);
+                  } else {
+                    alert(result.message || "Failed to create member");
+                  }
+                } catch {
+                  alert("Network error creating member");
+                } finally {
+                  setCreating(false);
+                }
+              }}
+            >
+              <input
+                required
+                placeholder="First Name"
+                value={newMember.firstName}
+                onChange={(e) => setNewMember({ ...newMember, firstName: e.target.value })}
+                className="w-full bg-gray-50 dark:bg-[#1A2126] border border-gray-800 p-3 rounded-lg text-sm"
+              />
+              <input
+                required
+                placeholder="Last Name"
+                value={newMember.lastName}
+                onChange={(e) => setNewMember({ ...newMember, lastName: e.target.value })}
+                className="w-full bg-gray-50 dark:bg-[#1A2126] border border-gray-800 p-3 rounded-lg text-sm"
+              />
+              <input
+                required
+                type="email"
+                placeholder="Email Address"
+                value={newMember.email}
+                onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
+                className="w-full bg-gray-50 dark:bg-[#1A2126] border border-gray-800 p-3 rounded-lg text-sm"
+              />
+              <input
+                required
+                placeholder="Phone Number"
+                value={newMember.phone}
+                onChange={(e) => setNewMember({ ...newMember, phone: e.target.value })}
+                className="w-full bg-gray-50 dark:bg-[#1A2126] border border-gray-800 p-3 rounded-lg text-sm"
+              />
+              <button
+                type="submit"
+                disabled={creating}
+                className="w-full bg-[#FF8C00] text-black font-bold py-3 rounded-lg disabled:opacity-50"
+              >
+                {creating ? "Creating..." : "Create Account"}
+              </button>
             </form>
           </div>
         </div>
@@ -87,7 +148,7 @@ export default function MembersDirectoryPage() {
         <div>
           <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Admin &gt; Members</div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Member Management</h1>
-          <p className="text-gray-500 text-sm">Manage, verify, and monitor 12,482 platform participants.</p>
+          <p className="text-gray-500 text-sm">Manage, verify, and monitor {(data?.stats?.totalMembers ?? 0).toLocaleString()} platform participants.</p>
         </div>
         <div className="flex gap-4">
           <button onClick={() => downloadCSV(data?.members || [], "Members_Report")} className="flex items-center gap-2 bg-gray-100 dark:bg-[#11181C] border border-gray-200 dark:border-gray-800 px-4 py-2 rounded-lg text-sm font-bold text-gray-700 dark:text-gray-300">
@@ -101,10 +162,10 @@ export default function MembersDirectoryPage() {
 
       {/* STATS ROW */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <StatCard title="TOTAL MEMBERS" value={data?.stats?.totalMembers || '12,482'} sub="↑ +12% vs last month" isPositive />
-        <StatCard title="VERIFIED STATUS" value={data?.stats?.verifiedStatus || '9,240'} sub="74% of total base" isPositive />
-        <StatCard title="ACTIVE NOW" value={data?.stats?.activeNow || '1,821'} sub="● Live connections" isPositive={false} />
-        <StatCard title="AVG. BALANCE" value={`₦${data?.stats?.avgBalance?.toLocaleString() || '4,250.00'}`} sub="↑ +$430 improvement" isPositive />
+        <StatCard title="TOTAL MEMBERS" value={(data?.stats?.totalMembers ?? 0).toLocaleString()} sub="Registered accounts" isPositive />
+        <StatCard title="VERIFIED STATUS" value={(data?.stats?.verifiedStatus ?? 0).toLocaleString()} sub="Verified members" isPositive />
+        <StatCard title="ACTIVE NOW" value={(data?.stats?.activeNow ?? 0).toLocaleString()} sub="● Active accounts" isPositive={false} />
+        <StatCard title="AVG. BALANCE" value={`₦${Number(data?.stats?.avgBalance ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`} sub="Per member wallet" isPositive />
       </div>
 
       {/* FILTERS */}

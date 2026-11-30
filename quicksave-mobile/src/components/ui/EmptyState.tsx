@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, useColorScheme } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Colors } from '@/theme/Colors';
-
+import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 interface EmptyStateProps {
   icon?: keyof typeof Feather.glyphMap;
   title: string;

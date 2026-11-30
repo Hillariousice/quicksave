@@ -130,7 +130,7 @@ export default function WalletDashboardScreen() {
             onPress={() => withKyc(router.push('/sub/wallet/fund'))} // 👉 Routes to Fund Wallet!
           >
             <Feather name="plus" size={18} color="#111" />
-            <Text style={styles.primaryActionText}>Fund Wallet</Text>
+            <Text style={styles.primaryActionText}>Fund</Text>
           </TouchableOpacity>
 
           <TouchableOpacity 
@@ -221,10 +221,10 @@ const styles = StyleSheet.create({
   subBalanceValue: { fontSize: 14, fontWeight: 'bold' },
 
   actionRow: { flexDirection: 'row', gap: 16, marginBottom: 32 },
-  primaryAction: { flex: 1, flexDirection: 'row', height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center', gap: 8 },
-  primaryActionText: { color: '#111', fontSize: 16, fontWeight: 'bold' },
-  secondaryAction: { flex: 1, flexDirection: 'row', height: 56, borderRadius: 28, borderWidth: 1, justifyContent: 'center', alignItems: 'center', gap: 8 },
-  secondaryActionText: { fontSize: 16, fontWeight: 'bold' },
+  primaryAction: { flex: 1, flexDirection: 'row', height: 56, borderRadius: 10, justifyContent: 'center', alignItems: 'center', gap: 8 },
+  primaryActionText: { color: '#111', fontSize: 14, fontWeight: 'bold' },
+  secondaryAction: { flex: 1, flexDirection: 'row', height: 56, borderRadius: 10, borderWidth: 1, justifyContent: 'center', alignItems: 'center', gap: 8 },
+  secondaryActionText: { fontSize: 14, fontWeight: 'bold' },
 
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   sectionTitle: { fontSize: 14, fontWeight: '600', letterSpacing: 0.5 },

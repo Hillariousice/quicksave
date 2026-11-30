@@ -13,8 +13,6 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome5, Feather, MaterialIcons } from '@expo/vector-icons';
-import * as SecureStore from 'expo-secure-store';
-import { useDispatch } from 'react-redux';
 import { api } from '@/api/client';
 import { Colors } from '@/theme/Colors';
 import { loginUser, restoreSession } from '@/store/slices/authSlice';
@@ -24,7 +22,6 @@ import { SecureVault } from '@/utils/secureStorage';
 
 export default function LoginScreen() {
   const router = useRouter();
-
   const dispatch = useAppDispatch();
 
   const colorScheme = useColorScheme();
@@ -37,7 +34,9 @@ export default function LoginScreen() {
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleLogin = async () => {
-    if (!email || !password) {
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail || !password) {
       setErrorMsg('Please enter both email and password.');
       return;
     }
@@ -46,7 +45,7 @@ export default function LoginScreen() {
     setLoading(true);
 
     try {
-      await dispatch(loginUser({ email, password })).unwrap();
+      await dispatch(loginUser({ email: cleanEmail, password })).unwrap();
       const biometricPreference = await SecureVault.getBiometricPreference();
 
       if (!biometricPreference) {
@@ -55,37 +54,40 @@ export default function LoginScreen() {
         router.replace('/(tabs)');
       }
     } catch (error: any) {
-      console.error('Login Error Object:', error);
-      const errString = typeof error === 'string' ? error : error?.message || '';
-
-      //  Intercept the "Unverified" error
-      if (errString.toLowerCase().includes('verify your email')) {
-        try {
-          // Automatically fire the OTP email in the background!
-          await api.post('/auth/resend-otp', { email });
-        } catch (resendError) {
-          console.error('Failed to auto-send OTP', resendError);
-          // We silently fail the auto-send so it doesn't break the routing.
-          // They can still click "Resend" on the next screen if this failed.
-        }
-
-        setLoading(false);
-
-        // Route them to the verify screen
-        router.push({
-          pathname: '/auth/verify', // Change to '/verify' if your verify.tsx is at the root
-          params: { email },
-        });
-        return; // Stop execution here
+      if (__DEV__) {
+        console.warn('Login failed:', error);
       }
 
-      // Handle standard errors (Wrong password, Network error, etc.)
-      if (typeof error === 'string') {
-        setErrorMsg(error);
-      } else if (error.message) {
-        setErrorMsg(error.message);
+      const errString =
+        typeof error === 'string'
+          ? error
+          : error?.message || 'An unexpected error occurred. Check your connection.';
+
+      // Intercept the "Unverified" error
+      if (errString.toLowerCase().includes('verify your email')) {
+        try {
+          await api.post('/auth/resend-otp', { email: cleanEmail });
+        } catch (resendError) {
+          if (__DEV__) {
+            console.warn('Failed to auto-send OTP:', resendError);
+          }
+        }
+
+        router.push({
+          pathname: '/auth/verify',
+          params: { email: cleanEmail },
+        });
+        return;
+      }
+
+      // Prevent leaking raw backend/Prisma stack traces to the user
+      if (
+        errString.toLowerCase().includes('prisma') ||
+        errString.toLowerCase().includes('invocation')
+      ) {
+        setErrorMsg('Our server encountered an issue while logging you in. Please try again shortly.');
       } else {
-        setErrorMsg('An unexpected error occurred. Check your connection.');
+        setErrorMsg(errString);
       }
     } finally {
       setLoading(false);
@@ -99,11 +101,9 @@ export default function LoginScreen() {
       if (token) {
         setLoading(true);
         try {
-          // Verify the token is still valid!
           await dispatch(restoreSession()).unwrap();
           router.replace('/(tabs)');
         } catch (error) {
-          // Token expired or invalid! Force them to type their password.
           await SecureVault.clearTokens();
           setErrorMsg('Your session expired. Please log in with your password.');
         } finally {
@@ -121,7 +121,7 @@ export default function LoginScreen() {
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* Top Branding matching your Figma */}
+        {/* Top Branding */}
         <View style={styles.branding}>
           <FontAwesome5 name="shield-alt" size={18} color={theme.primary} />
           <Text style={[styles.brandText, { color: theme.primary }]}>QUICKSAVE</Text>
@@ -152,6 +152,7 @@ export default function LoginScreen() {
               placeholderTextColor={theme.textSecondary}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
               value={email}
               onChangeText={setEmail}
             />
@@ -257,7 +258,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 24,
   },
-  buttonText: { color: '#11181C', fontSize: 16, fontWeight: 'bold' }, // Dark text on orange button
+  buttonText: { color: '#11181C', fontSize: 16, fontWeight: 'bold' },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',

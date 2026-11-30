@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, SafeAreaView, ScrollView, 
   TouchableOpacity, Image, useColorScheme, ActivityIndicator 
 } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { FontAwesome5, Feather } from '@expo/vector-icons';
 import { Colors } from '@/theme/Colors';
@@ -13,6 +14,7 @@ import { useAppSelector, useAppDispatch } from '@/store';
 import { fetchWalletData } from '@/store/slices/walletSlice';
 import { fetchMyGroups } from '@/store/slices/groupSlice';
 import CachedAvatar from '@/components/ui/CachedAvatar';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function HomeScreen() {
   const router = useRouter();

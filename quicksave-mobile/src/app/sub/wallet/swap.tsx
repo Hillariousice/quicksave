@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   View, Text, StyleSheet, SafeAreaView, TouchableOpacity, 
   TextInput, KeyboardAvoidingView, Platform, ActivityIndicator, 
-  useColorScheme, ScrollView, Alert 
+  useColorScheme, ScrollView, Alert, Image
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome5, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -18,7 +18,7 @@ export default function SwapScreen() {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? Colors.dark : Colors.light;
 
-  const { balance: balanceNGN } = useAppSelector(state => state.wallet); // NGN Balance
+  const { balance: balanceNGN = 0 } = useAppSelector(state => state.wallet); // NGN Balance
   const [balanceUSDT, setBalanceUSDT] = useState(0.00); // Ideally pulled from Redux too
 
   const [amountNGN, setAmountNGN] = useState('');

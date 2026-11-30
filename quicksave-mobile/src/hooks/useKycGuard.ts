@@ -12,7 +12,9 @@ export function useKycGuard() {
       router.push('/kyc/bvn-setup');
     } else {
       // They are verified! Execute the action they wanted to do.
-      action();
+    if (typeof action === 'function') {
+    action();
+  }
     }
   };
 

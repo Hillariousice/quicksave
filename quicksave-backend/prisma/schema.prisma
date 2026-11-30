@@ -336,13 +336,14 @@ model Message {
   senderId  String
   groupId   String?  // If null, it's a direct support message
   isSupport Boolean  @default(false)
-  
+  supportRoomId String?
   sender    User     @relation(fields: [senderId], references: [id])
   group     Group?    @relation(fields: [groupId], references: [id])
   createdAt DateTime @default(now())
 
-  @@index([groupId])
+  @@index([groupId, createdAt])
   @@index([senderId])
+  @@index([supportRoomId, createdAt])
 }
 
 model Session {
