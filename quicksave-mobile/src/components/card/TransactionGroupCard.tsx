@@ -13,7 +13,7 @@ interface TransactionGroupCardProps {
 function TransactionGroupCard({ group, theme, formatCurrency, colorScheme }: TransactionGroupCardProps) {
   return (
     <Animated.View 
-      entering={FadeInUp.delay(index * 100).duration(400).springify()} style={styles.sectionContainer}>
+      entering={FadeInUp.delay(100).duration(400).springify()} style={styles.sectionContainer}>
       <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{group.title}</Text>
       
       <View style={[styles.groupCard, { backgroundColor: theme.inputBg }]}>

@@ -9,6 +9,7 @@ export default function GroupAnalyticsPage() {
   const { id } = useParams();
   const router = useRouter();
   const [data, setData] = useState<any>(null);
+  const [protection, setProtection] = useState<any>(null);
   const [memberEmail, setMemberEmail] = useState("");
   const [editName, setEditName] = useState("");
   const [editStatus, setEditStatus] = useState("");
@@ -20,7 +21,7 @@ export default function GroupAnalyticsPage() {
   // 👉 FIX 2: Wrap fetchDetails in useCallback so React knows it's safe to use as a dependency
   const fetchDetails = useCallback(() => {
     if (!token) {
-      router.push("/login");
+      router.push("/auth/login");
       return;
     }
 
@@ -32,6 +33,15 @@ export default function GroupAnalyticsPage() {
       setData(result.data);
       setEditName(result.data.name);
       setEditStatus(result.data.status);
+    })
+    .catch(console.error);
+
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/groups/${id}/protection`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    .then(res => res.json())
+    .then(result => {
+      if (result.success) setProtection(result.data);
     })
     .catch(console.error);
   }, [id, token, router]);
@@ -274,6 +284,53 @@ export default function GroupAnalyticsPage() {
           </table>
         </div>
       </div>
+
+      {protection && (
+        <div className="bg-white dark:bg-[#11181C] p-6 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                Anti-Default Protection & Exposure Math
+              </h3>
+              <p className="text-xs text-gray-500">
+                Group Health: {protection.totals?.groupHealthScore ?? 100}/100 • Suspended:{" "}
+                {protection.totals?.suspendedMembers ?? 0} • Group Reserve: ₦
+                {Number(protection.groupReserveBalance ?? 0).toLocaleString()}
+              </p>
+            </div>
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-500">
+              {protection.exposureMath?.coverageRatioPercent ?? 100}% Early-Slot Secured
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+            <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#1A2126]">
+              <p className="text-xs text-gray-500">1st-Slot Liability</p>
+              <p className="font-bold mt-1">
+                ₦{Number(protection.exposureMath?.remainingLiability ?? 0).toLocaleString()}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#1A2126]">
+              <p className="text-xs text-gray-500">Collateral + Holdback</p>
+              <p className="font-bold mt-1 text-emerald-500">
+                ₦{Number(protection.exposureMath?.securedAmount ?? 0).toLocaleString()}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#1A2126]">
+              <p className="text-xs text-gray-500">Unsecured Exposure</p>
+              <p className="font-bold mt-1 text-[#FF8C00]">
+                ₦{Number(protection.exposureMath?.unsecuredExposure ?? 0).toLocaleString()}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#1A2126]">
+              <p className="text-xs text-gray-500">Global Guarantee Reserve</p>
+              <p className="font-bold mt-1">
+                ₦{Number(protection.globalReserveBalance ?? 0).toLocaleString()}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

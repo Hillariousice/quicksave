@@ -84,7 +84,7 @@ export function usePushNotifications() {
       console.log('📬 Notification received in foreground:', data);
 
       // If money moved, silently update the Redux wallet balance in the background!
-      if (data.type === 'PAYOUT' || data.type === 'CONTRIBUTION_CONFIRMED') {
+      if (data?.type === 'PAYOUT' || data?.type === 'CONTRIBUTION_CONFIRMED') {
         dispatch(fetchWalletData());
       }
     });

@@ -1,7 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import offlineQueueReducer, { syncOfflineData, enqueueContribution } from '@/store/slices/offlineQueueSlice';
 import { api } from '@/api/client';
-import * as offlineDB from '../database/OfflineQueue;
+import * as offlineDB from '../database/OfflineQueue';
 
 // Mock the API client
 jest.mock('../api/client');

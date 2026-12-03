@@ -48,6 +48,16 @@ afterAll(async () => {
 // 4. Clean the Postgres database before every single test
 beforeEach(async () => {
   // 1st: Delete the deepest child tables
+  await prisma.salaryDisbursement.deleteMany();
+  await prisma.expenseLog.deleteMany();
+  await prisma.budgetCategory.deleteMany();
+  await prisma.salaryPlan.deleteMany();
+  await prisma.yieldPayout.deleteMany();
+  await prisma.investmentPosition.deleteMany();
+  await prisma.brokerageOrder.deleteMany();
+  await prisma.brokerageHolding.deleteMany();
+  await prisma.brokerageAccount.deleteMany();
+  await prisma.guaranteeReserve.deleteMany();
   await prisma.activityLog.deleteMany();
   await prisma.rotationSlot.deleteMany();
   await prisma.contribution.deleteMany();

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireAdmin } from '../middleware/auth';
 import { setupSuperAdmin, adminLogin, createSubAdmin } from '../controllers/auth/admin.controller';
-import { getDashboardStats, getAllGroupsAdmin, getGroupAnalyticsAdmin, getAllMembersAdmin, getMemberDetailsAdmin, promoteMemberToAdmin, addMemberToGroupAdmin, updateGroupAdmin, getPlatformSettings, getAdminTickets, getAdminTransactions, getPayoutsAdmin, getAllTransactionsAdmin, exportTransactionsAdmin, getAllTicketsAdmin, createTicketAdmin, getTicketStatsAdmin, updatePlatformConfig, addWhitelistedIP, createMemberAdmin } from '../controllers/admin/admin.controller';
+import { getDashboardStats, getAllGroupsAdmin, getGroupAnalyticsAdmin, getAllMembersAdmin, getMemberDetailsAdmin, promoteMemberToAdmin, addMemberToGroupAdmin, updateGroupAdmin, getPlatformSettings, getAdminTickets, getAdminTransactions, getPayoutsAdmin, getAllTransactionsAdmin, exportTransactionsAdmin, getAllTicketsAdmin, createTicketAdmin, getTicketStatsAdmin, exportTicketsAdmin, searchAdmin, updatePlatformConfig, addWhitelistedIP, createMemberAdmin } from '../controllers/admin/admin.controller';
 import { AppError } from '../utils/AppError';
 
 const router = Router();
@@ -49,6 +49,8 @@ router.get('/transactions/export', requireAuth, requireAdmin, exportTransactions
 router.get('/tickets', requireAuth, requireAdmin, getAllTicketsAdmin);
 router.post('/tickets', requireAuth, requireAdmin, createTicketAdmin);
 router.get('/tickets/stats', requireAuth, requireAdmin, getTicketStatsAdmin);
+router.get('/tickets/export', requireAuth, requireAdmin, exportTicketsAdmin);
+router.get('/search', requireAuth, requireAdmin, searchAdmin);
 router.post('/members', requireAuth, requireAdmin, createMemberAdmin);
 
 

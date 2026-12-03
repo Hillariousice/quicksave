@@ -37,6 +37,7 @@ enum ContributionStatus {
   CONFIRMED
   MISSED
   LATE
+  COVERED
 }
 
 enum TransactionType {
@@ -53,6 +54,17 @@ enum TransactionType {
   BROKERAGE_BUY
   BROKERAGE_SELL
   DIVIDEND
+  SALARY_LOCK
+  SALARY_DISPENSE
+  SALARY_EMERGENCY_WITHDRAWAL
+  COLLATERAL_DEPOSIT
+  COLLATERAL_RELEASE
+  COLLATERAL_SEIZE
+  HOLDBACK_RESERVE
+  HOLDBACK_RELEASE
+  RESERVE_CONTRIBUTION
+  RESERVE_COVER
+  LATE_FEE
 }
 
 enum TransactionStatus {
@@ -73,6 +85,8 @@ enum NotificationType {
   INVESTMENT_MATURED
   INVESTMENT_YIELD_PAID
   BROKERAGE_ORDER_FILLED
+  SALARY_DISPENSED
+  BUDGET_ALERT
 }
 
 enum Frequency {
@@ -133,6 +147,7 @@ model User {
   kycTier   KycTier @default(TIER_0)
   bvn       String? @unique // Hashed or encrypted in production!
   idUrl     String? 
+  trustScore Int     @default(100)
   
   // Relations
   groupsCreated  Group[]         @relation("GroupCreator")
@@ -151,6 +166,7 @@ model User {
   supportTicket SupportTicket[]
   investmentPositions InvestmentPosition[]
   brokerageAccount    BrokerageAccount?
+  salaryPlans         SalaryPlan[]
   
 
   @@map("users")
@@ -185,6 +201,12 @@ model Group {
   messages          Message[]  
   invites           GroupInvite[]
   currency          Currency @default(NGN)
+  collateralRequired Boolean  @default(true)
+  earlyHoldbackRate  Float    @default(0.4)
+  lateFeeRate        Float    @default(0.05)
+  gracePeriodHours   Int      @default(24)
+  autoDebitEnabled   Boolean  @default(true)
+  reserveBalance     Float    @default(0)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
@@ -199,6 +221,12 @@ model GroupMember {
   position    Int?              // payout order position
   joinedAt    DateTime     @default(now()) 
   status    MemberStatus @default(PENDING)
+  collateralLocked Float    @default(0)
+  holdbackBalance  Float    @default(0)
+  isSuspended      Boolean  @default(false)
+  missedCount      Int      @default(0)
+  trustScore       Int      @default(100)
+  autoDebitMandate Boolean  @default(true)
   user      User         @relation(fields: [userId], references: [id])
   group     Group        @relation(fields: [groupId], references: [id])
   createdAt DateTime     @default(now())
@@ -258,6 +286,10 @@ model RotationSlot {
   position           Int          
   expectedPayoutDate DateTime     
   status             PayoutStatus @default(PENDING)
+  bidDiscountRate    Float        @default(0)
+  holdbackAmount     Float        @default(0)
+  releasedAmount     Float        @default(0)
+  idempotencyKey     String?      @unique
   userId             String
   groupId            String
   user               User         @relation(fields: [userId], references: [id])
@@ -533,4 +565,97 @@ model BrokerageOrder {
   account         BrokerageAccount     @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId, createdAt(sort: Desc)])
+}
+
+enum SalaryPlanStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum DisbursementType {
+  SCHEDULED
+  EMERGENCY
+}
+
+model SalaryPlan {
+  id                    String               @id @default(uuid())
+  userId                String
+  title                 String               @default("Monthly Salary Plan")
+  monthlySalary         Float
+  remainingBalance      Float
+  currency              Currency             @default(NGN)
+  dispenseFrequency     Frequency            @default(DAILY) // DAILY or WEEKLY
+  dispensePercentage    Float                // % of monthlySalary dispensed per cycle
+  dailyExpenditureLimit Float                @default(0)
+  allowedWithdrawalDays Int[]                @default([1, 5]) // 0=Sun..6=Sat
+  emergencyOnly         Boolean              @default(true)
+  status                SalaryPlanStatus     @default(ACTIVE)
+  nextDispenseAt        DateTime
+  lastDispensedAt       DateTime?
+  reference             String               @unique
+
+  user                  User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categories            BudgetCategory[]
+  disbursements         SalaryDisbursement[]
+  expenses              ExpenseLog[]
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  @@index([userId, status])
+}
+
+model BudgetCategory {
+  id              String       @id @default(uuid())
+  salaryPlanId    String
+  name            String
+  percentage      Float        // % of monthlySalary
+  allocatedAmount Float
+  spentAmount     Float        @default(0)
+
+  salaryPlan      SalaryPlan   @relation(fields: [salaryPlanId], references: [id], onDelete: Cascade)
+  expenses        ExpenseLog[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([salaryPlanId])
+}
+
+model ExpenseLog {
+  id           String          @id @default(uuid())
+  salaryPlanId String
+  categoryId   String?
+  amount       Float
+  description  String?
+  spentAt      DateTime        @default(now())
+
+  salaryPlan   SalaryPlan      @relation(fields: [salaryPlanId], references: [id], onDelete: Cascade)
+  category     BudgetCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([salaryPlanId, spentAt(sort: Desc)])
+}
+
+model SalaryDisbursement {
+  id           String           @id @default(uuid())
+  salaryPlanId String
+  amount       Float
+  currency     Currency
+  type         DisbursementType @default(SCHEDULED)
+  reason       String?
+  reference    String           @unique
+  dispensedAt  DateTime         @default(now())
+
+  salaryPlan   SalaryPlan       @relation(fields: [salaryPlanId], references: [id], onDelete: Cascade)
+
+  @@index([salaryPlanId, dispensedAt(sort: Desc)])
+}
+
+model GuaranteeReserve {
+  id                    String   @id @default("GLOBAL")
+  balance               Float    @default(0)
+  totalFundedFromBids   Float    @default(0)
+  totalFundedFromFees   Float    @default(0)
+  totalClaimsPaid       Float    @default(0)
+  updatedAt             DateTime @updatedAt
 }

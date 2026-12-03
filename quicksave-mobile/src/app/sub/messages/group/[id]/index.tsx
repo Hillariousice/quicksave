@@ -10,6 +10,7 @@ import { useAppDispatch, useAppSelector } from '@/store';
 import { fetchMessages, receiveMessage } from '@/store/slices/chatSlice';
 import { ChatService } from '@/api/services/chatService';
 import { io } from 'socket.io-client';
+import * as SecureStore from 'expo-secure-store';
 import { getDayLabel } from '@/utils/dateHelper';
 
 export default function GroupChatScreen() {
@@ -49,25 +50,50 @@ export default function GroupChatScreen() {
     // 1. Fetch History
     dispatch(fetchMessages(groupId as string));
 
-    // 2. Connect to Socket
-    const socket = io(process.env.EXPO_PUBLIC_API_URL);
-    socket.emit('join_group', groupId);
+    // 2. Connect to authenticated Socket.IO root URL
+    let socket: ReturnType<typeof io> | null = null;
+    let active = true;
 
-    socket.on('new_message', (msg) => {
-      if (msg.senderId !== user.id) { // Don't duplicate own messages
-        dispatch(receiveMessage(msg));
-      }
-    });
+    (async () => {
+      const token = await SecureStore.getItemAsync('accessToken');
+      if (!active) return;
 
-    return () => { socket.disconnect(); };
-  }, [groupId]);
+      const baseUrl = process.env.EXPO_PUBLIC_API_URL?.replace('/api/v1', '') || '';
+      socket = io(baseUrl, {
+        auth: { token },
+        transports: ['websocket'],
+      });
+
+      socket.on('connect', () => {
+        socket?.emit('joinGroup', groupId);
+      });
+
+      socket.on('new_message', (msg) => {
+        if (msg.senderId !== user?.id) {
+          dispatch(receiveMessage(msg));
+        }
+      });
+    })();
+
+    return () => {
+      active = false;
+      socket?.disconnect();
+    };
+  }, [groupId, dispatch, user?.id]);
 
   const handleSend = async () => {
     if (!text.trim()) return;
-    const tempMsg = { content: text, senderId: user?.id, type: 'TEXT', createdAt: new Date().toISOString() };
+    const messageToSend = text;
+    const tempMsg = {
+      id: `temp-${Date.now()}`,
+      content: messageToSend,
+      senderId: user?.id,
+      type: 'TEXT',
+      createdAt: new Date().toISOString(),
+    };
     dispatch(receiveMessage(tempMsg));
     setText('');
-    await ChatService.sendMessage(groupId as string, text);
+    await ChatService.sendMessage(groupId as string, messageToSend);
   };
 
   return (

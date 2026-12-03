@@ -21,6 +21,7 @@ const navItems = [
   { name: "TRANSACTIONS", icon: ArrowRightLeft, path: "/dashboard/transactions" },
   { name: "PAYOUTS", icon: Send, path: "/dashboard/payouts" },
   { name: "INVESTMENTS", icon: TrendingUp, path: "/dashboard/investments" },
+  { name: "BUDGET & SALARY", icon: ArrowRightLeft, path: "/dashboard/budgeting" },
   { name: "TICKETS", icon: Ticket, path: "/dashboard/tickets" }, // 👉 Added Tickets!
   { name: "SETTINGS", icon: Settings, path: "/dashboard/settings" },
 ];

@@ -176,13 +176,27 @@ export const getGroupAnalyticsAdmin = catchAsync(async (req: Request, res: Respo
     throw new AppError('Group not found', 404);
   }
 
+  const intervalDays = group.frequency === 'DAILY' ? 1 : group.frequency === 'WEEKLY' ? 7 : 30;
+  const computedEndDate = group.startDate
+    ? new Date(group.startDate.getTime() + intervalDays * group.maxCapacity * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split('T')[0]
+    : 'N/A';
+
+  const contributionsByUser = new Map<string, boolean[]>();
+  for (const c of (group as any).contributions || []) {
+    const arr = contributionsByUser.get(c.userId) || [];
+    arr.push(c.status === 'CONFIRMED');
+    contributionsByUser.set(c.userId, arr);
+  }
+
   const analytics = {
     id: group.id,
     name: group.name,
     status: group.status,
     meta: {
       startDate: group.startDate ? group.startDate.toISOString().split('T')[0] : 'N/A',
-      endDate: 'Dec 15, 2026',
+      endDate: computedEndDate,
       frequency: group.frequency,
       members: (group as any).members?.length,
     },
@@ -196,10 +210,13 @@ export const getGroupAnalyticsAdmin = catchAsync(async (req: Request, res: Respo
       name: `${slot.user.firstName} ${slot.user.lastName.charAt(0)}.`,
       status: slot.status,
     })),
-    matrix: (group as any).members.map((m: any) => ({
-      name: `${m.user.firstName} ${m.user.lastName.charAt(0)}.`,
-      cycles: [true, true, true, false, null],
-    })),
+    matrix: (group as any).members.map((m: any) => {
+      const userCycles = contributionsByUser.get(m.userId) || [];
+      return {
+        name: `${m.user.firstName} ${m.user.lastName.charAt(0)}.`,
+        cycles: userCycles.length > 0 ? userCycles.slice(-5) : [],
+      };
+    }),
   };
 
   return sendSuccess(res, analytics, 'Group analytics retrieved', 200);
@@ -227,21 +244,29 @@ export const getAllMembersAdmin = catchAsync(async (req: Request, res: Response)
 
   const users = await prisma.user.findMany({
     where,
-    include: { wallet: true, _count: { select: { contributions: true } } },
+    include: {
+      wallet: true,
+      contributions: { select: { status: true } },
+      _count: { select: { contributions: true } },
+    },
     orderBy: { createdAt: 'desc' },
   });
 
-  const formattedUsers = users.map((u: any) => ({
-    id: u.id,
-    name: `${u.firstName} ${u.lastName}`,
-    email: u.email,
-    avatar: u.avatar || `https://ui-avatars.com/api/?name=${u.firstName}`,
-    status: u.status,
-    tier: (u._count?.contributions || 0) > 10 ? 'ELITE' : 'STANDARD',
-    totalTransactions: u._count.contributions,
-    balance: u.wallet?.balance || 0,
-    reliabilityScore: 95,
-  }));
+  const formattedUsers = users.map((u: any) => {
+    const total = u.contributions?.length || 0;
+    const confirmed = u.contributions?.filter((c: any) => c.status === 'CONFIRMED').length || 0;
+    return {
+      id: u.id,
+      name: `${u.firstName} ${u.lastName}`,
+      email: u.email,
+      avatar: u.avatar || `https://ui-avatars.com/api/?name=${u.firstName}`,
+      status: u.status,
+      tier: (u._count?.contributions || 0) > 10 ? 'ELITE' : 'STANDARD',
+      totalTransactions: u._count.contributions,
+      balance: u.wallet?.balance || 0,
+      reliabilityScore: total > 0 ? Math.round((confirmed / total) * 100) : 100,
+    };
+  });
 
   const stats = {
     totalMembers: users.length,
@@ -502,6 +527,7 @@ export const getPayoutsAdmin = catchAsync(async (req: Request, res: Response) =>
       },
       pending: pendingRotationSlots.map((slot: any) => ({
         id: slot.id,
+        groupId: slot.groupId,
         recipient: `${slot.user.firstName} ${slot.user.lastName}`,
         group: slot.group.name,
         amount: slot.group.contributionAmount * slot.group.maxCapacity,
@@ -665,7 +691,25 @@ export const getTicketStatsAdmin = catchAsync(async (req: Request, res: Response
     prisma.supportTicket.count(),
   ]);
 
-  const avgResponseTime = '14m';
+  const resolvedTickets = await prisma.supportTicket.findMany({
+    where: { status: 'RESOLVED' },
+    select: { createdAt: true, updatedAt: true },
+    take: 50,
+  });
+
+  const avgMinutes =
+    resolvedTickets.length > 0
+      ? Math.max(
+          1,
+          Math.round(
+            resolvedTickets.reduce(
+              (sum, t) => sum + (t.updatedAt.getTime() - t.createdAt.getTime()) / 60000,
+              0,
+            ) / resolvedTickets.length,
+          ),
+        )
+      : 0;
+  const avgResponseTime = avgMinutes > 0 ? `${avgMinutes}m` : '--';
 
   return sendSuccess(
     res,
@@ -677,6 +721,60 @@ export const getTicketStatsAdmin = catchAsync(async (req: Request, res: Response
     },
     'Ticket stats retrieved',
   );
+});
+
+export const exportTicketsAdmin = catchAsync(async (_req: Request, res: Response) => {
+  const tickets = await prisma.supportTicket.findMany({
+    include: { user: true },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  let csv = 'TicketId,Subject,Category,Priority,Status,User,CreatedAt\n';
+  for (const t of tickets as any[]) {
+    const userName = t.user ? `${t.user.firstName} ${t.user.lastName}` : 'System';
+    csv += `${t.ticketId},"${String(t.subject).replace(/"/g, '""')}",${t.category},${t.priority},${t.status},"${userName}",${t.createdAt.toISOString()}\n`;
+  }
+
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', `attachment; filename=tickets-${Date.now()}.csv`);
+  return res.status(200).send(csv);
+});
+
+export const searchAdmin = catchAsync(async (req: Request, res: Response) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) {
+    return sendSuccess(res, { groups: [], members: [], transactions: [] }, 'Empty search');
+  }
+
+  const [groups, members, transactions] = await Promise.all([
+    prisma.group.findMany({
+      where: { name: { contains: q, mode: 'insensitive' as any } },
+      take: 10,
+    }),
+    prisma.user.findMany({
+      where: {
+        OR: [
+          { firstName: { contains: q, mode: 'insensitive' as any } },
+          { lastName: { contains: q, mode: 'insensitive' as any } },
+          { email: { contains: q, mode: 'insensitive' as any } },
+        ],
+      },
+      take: 10,
+      select: { id: true, firstName: true, lastName: true, email: true, status: true },
+    }),
+    prisma.transaction.findMany({
+      where: {
+        OR: [
+          { reference: { contains: q, mode: 'insensitive' as any } },
+          { description: { contains: q, mode: 'insensitive' as any } },
+        ],
+      },
+      take: 10,
+      orderBy: { createdAt: 'desc' },
+    }),
+  ]);
+
+  return sendSuccess(res, { groups, members, transactions }, 'Search results retrieved');
 });
 
 export const updatePlatformConfig = catchAsync(async (req: Request, res: Response) => {

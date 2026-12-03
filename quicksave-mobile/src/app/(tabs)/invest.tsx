@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Colors, Radius, Spacing } from '@/theme/Colors';
 import { useAppDispatch, useAppSelector } from '@/store';
 import {
@@ -26,6 +27,7 @@ import { BrokerageAsset, InvestmentPlan, investmentApi } from '@/api/investmentA
 type ActiveTab = 'fixed' | 'brokerage';
 
 export default function InvestScreen() {
+  const router = useRouter();
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? Colors.dark : Colors.light;
   const dispatch = useAppDispatch();
@@ -177,6 +179,21 @@ export default function InvestScreen() {
             Fixed-yield vaults & US stocks/ETFs
           </Text>
         </View>
+
+        <TouchableOpacity
+          style={[styles.card, { backgroundColor: theme.inputBg, borderColor: theme.primary }]}
+          onPress={() => router.push('/sub/budget' as any)}
+        >
+          <View style={styles.cardHeader}>
+            <View>
+              <Text style={[styles.cardTitle, { color: theme.text }]}>Salary Dispensing & Budget</Text>
+              <Text style={[styles.metaText, { color: theme.textSecondary }]}>
+                Automate daily/weekly salary payouts & emergency rules
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={theme.primary} />
+          </View>
+        </TouchableOpacity>
 
         {/* Portfolio Overview Card */}
         <View style={[styles.summaryCard, { backgroundColor: theme.inputBg, borderColor: theme.inputBorder }]}>

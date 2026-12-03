@@ -12,12 +12,13 @@ export default function PayoutsPage() {
   const [data, setData] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false); // FOR NEW PAYOUT
   const [isExporting, setIsExporting] = useState(false);
+  const [groupFilter, setGroupFilter] = useState("All Groups");
   const token = typeof window !== "undefined" ? localStorage.getItem("adminAccessToken") : null;
 
   //  Wrapped in useCallback to satisfy strict linting rules
   const fetchPayouts = useCallback(async () => {
     if (!token) {
-      router.push('/login');
+      router.push('/auth/login');
       return;
     }
     try {
@@ -59,7 +60,15 @@ export default function PayoutsPage() {
                 <X className="cursor-pointer" onClick={() => setIsModalOpen(false)} />
              </div>
              <p className="text-gray-400 text-sm mb-6">Select a rotation slot to bypass automatic scheduling and payout immediately.</p>
-             <button className="w-full bg-[#FF8C00] text-black font-bold py-3 rounded-lg">Search Groups</button>
+             <button
+               onClick={() => {
+                 setIsModalOpen(false);
+                 router.push('/dashboard/groups');
+               }}
+               className="w-full bg-[#FF8C00] text-black font-bold py-3 rounded-lg hover:bg-[#e67e00] transition-colors"
+             >
+               Search Groups
+             </button>
           </div>
         </div>
       )}
@@ -93,10 +102,15 @@ export default function PayoutsPage() {
           <div className="p-6 border-b border-gray-800 flex justify-between">
             <h3 className="font-bold">Pending Approvals</h3>
             {/* DROPDOWN FILTER */}
-            <select className="bg-[#1A2126] border border-gray-700 text-xs rounded px-2 py-1 outline-none">
-                <option>All Groups</option>
-                <option>Lekki Traders</option>
-                <option>Tech Founders</option>
+            <select
+              value={groupFilter}
+              onChange={(e) => setGroupFilter(e.target.value)}
+              className="bg-[#1A2126] border border-gray-700 text-xs rounded px-2 py-1 outline-none"
+            >
+              <option value="All Groups">All Groups</option>
+              {Array.from(new Set((data.pending || []).map((p: any) => p.group))).map((g: any) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
             </select>
           </div>
           <table className="w-full text-left text-sm">
@@ -109,12 +123,21 @@ export default function PayoutsPage() {
               </tr>
             </thead>
             <tbody>
-              {data.pending.map((p: any) => (
+              {(data.pending || [])
+                .filter((p: any) => groupFilter === "All Groups" || p.group === groupFilter)
+                .map((p: any) => (
                 <tr key={p.id} className="border-t border-gray-800">
                   <td className="px-6 py-4 font-bold">{p.recipient}</td>
                   <td className="px-6 py-4 text-gray-500">{p.group}</td>
                   <td className="px-6 py-4">₦{p.amount.toLocaleString()}</td>
-                  <td className="px-6 py-4 text-right"><Eye className="inline cursor-pointer hover:text-[#FF8C00]" /></td>
+                  <td className="px-6 py-4 text-right">
+                    <button
+                      onClick={() => router.push(p.groupId ? `/dashboard/groups/${p.groupId}` : '/dashboard/groups')}
+                      title="View Group"
+                    >
+                      <Eye className="inline cursor-pointer hover:text-[#FF8C00]" />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

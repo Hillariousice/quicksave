@@ -7,7 +7,7 @@ export const fetchMessages = createAsyncThunk('chat/fetchMessages', async (group
 
 const chatSlice = createSlice({
   name: 'chat',
-  initialState: { messages: [], conversations: [], loading: false },
+  initialState: { messages: [] as any[], conversations: [] as any[], loading: false },
   reducers: {
     setConversations: (state: any, action: any) => {
       state.conversations = action.payload;

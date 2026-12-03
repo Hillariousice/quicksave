@@ -8,5 +8,9 @@ export const NotificationService = {
   markAsRead: async (id: string) => {
     const res = await api.patch(`/notifications/${id}/read`);
     return res.data;
-  }
+  },
+  markAllAsRead: async () => {
+    const res = await api.patch('/notifications/read-all');
+    return res.data;
+  },
 };

@@ -60,7 +60,7 @@ export default function TransactionsDirectoryPage() {
   // Initial Load and Filter changes
   useEffect(() => {
     if (!token) {
-      router.push("/login");
+      router.push("/auth/login");
       return;
     }
     fetchTxs();

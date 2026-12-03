@@ -9,6 +9,7 @@ import {
   useColorScheme,
   ActivityIndicator,
   Alert,
+  Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { FontAwesome5, Feather } from '@expo/vector-icons';

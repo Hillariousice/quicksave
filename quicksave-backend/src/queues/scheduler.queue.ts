@@ -5,6 +5,8 @@ import prisma from '../config/database';
 import { sendEmail } from '../utils/email';
 import { payoutService } from '../services/payout.service';
 import { investmentService } from '../services/investment.service';
+import { budgetService } from '../services/budget.service';
+import { protectionService } from '../services/protection.service';
 
 export const schedulerQueue = new Queue('ajo-cron-scheduler', env.REDIS_URL, {
   redis: { maxRetriesPerRequest: null }
@@ -94,6 +96,16 @@ export const initScheduler = async () => {
     repeat: { cron: '0 1 * * *' }
   });
 
+  // 5. Schedule Daily/Weekly Salary Dispensing at 7:00 AM Server Time
+  await schedulerQueue.add('dispense-salaries', {}, {
+    repeat: { cron: '0 7 * * *' }
+  });
+
+  // 6. Schedule Automated Group Contribution Collection at 6:00 AM Server Time
+  await schedulerQueue.add('auto-collect-groups', {}, {
+    repeat: { cron: '0 6 * * *' }
+  });
+
   logger.info('✅ Background Scheduler initialized. Cron jobs loaded into Redis.');
 };
 
@@ -102,4 +114,24 @@ schedulerQueue.process('accrue-investment-yield', async () => {
   logger.info('📈 Running daily fixed-yield accrual...');
   const result = await investmentService.accrueDailyYield();
   logger.info({ processed: result.processed }, 'Daily fixed-yield accrual complete');
+});
+
+// --- ⚙️ JOB 4: AUTOMATED SALARY DISPENSING ---
+schedulerQueue.process('dispense-salaries', async () => {
+  logger.info('💸 Running scheduled salary disbursements...');
+  const result = await budgetService.processDueSalaryDisbursements();
+  logger.info({ processed: result.processed }, 'Scheduled salary disbursements complete');
+});
+
+// --- ⚙️ JOB 5: AUTOMATED GROUP CONTRIBUTION COLLECTION ---
+schedulerQueue.process('auto-collect-groups', async () => {
+  logger.info('🛡️ Running automated cycle contribution collection...');
+  const activeGroups = await prisma.group.findMany({ where: { status: 'ACTIVE', autoDebitEnabled: true } });
+  for (const g of activeGroups) {
+    try {
+      await protectionService.autoCollectCycleContributions(g.id);
+    } catch (err: any) {
+      logger.error({ groupId: g.id, err: err.message }, 'Auto-collection failed for group');
+    }
+  }
 });

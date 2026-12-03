@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 export function useCountdown(initialSeconds: number) {
   const [seconds, setSeconds] = useState(initialSeconds);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // 👉 NEW: Extracted the start logic so we can call it again later
   const startTimer = useCallback((startAt: number) => {
@@ -14,7 +14,7 @@ export function useCountdown(initialSeconds: number) {
     timerRef.current = setInterval(() => {
       setSeconds((prev) => {
         if (prev <= 1) {
-          clearInterval(timerRef.current as NodeJS.Timeout);
+          if (timerRef.current) clearInterval(timerRef.current);
           return 0;
         }
         return prev - 1;

@@ -70,7 +70,7 @@ export default function ScanToJoinScreen() {
 
       {/* CAMERA VIEW */}
       <CameraView 
-        style={StyleSheet.absoluteFillObject} 
+        style={StyleSheet.absoluteFill} 
         facing="back"
         onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
         barcodeScannerSettings={{

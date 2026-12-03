@@ -10,6 +10,9 @@ import webhookRoutes from './routes/webhook.router';
 import userRoutes from './routes/user.router';
 import adminRoutes from './routes/admin.router';
 import investmentRoutes from './routes/investment.router';
+import budgetRoutes from './routes/budget.router';
+import chatRoutes from './routes/chat.router';
+import notificationRoutes from './routes/notification.router';
 import { apiLimiter } from './middleware/rateLimiter';
 import { performanceTracker } from './utils/performance';
 import * as Sentry from '@sentry/node';
@@ -68,6 +71,9 @@ app.use('/api/v1/webhooks', webhookRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/investments', investmentRoutes);
+app.use('/api/v1/budget', budgetRoutes);
+app.use('/api/v1/chats', chatRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 
 // 2. 👉 NEW: Sentry Error Handler for version 8
 // This must be called AFTER your routes but BEFORE your custom errorHandler

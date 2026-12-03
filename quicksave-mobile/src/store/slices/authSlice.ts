@@ -84,7 +84,7 @@ export const restoreSession = createAsyncThunk(
 const authSlice = createSlice({
   name: 'auth',
   initialState: {
-    user: null,
+    user: null as any,
     isAuthenticated: false,
     isLoading: true,
     isBooting: true,

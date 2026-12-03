@@ -9,6 +9,7 @@ import { Colors } from '@/theme/Colors';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { fetchMessages, receiveMessage } from '@/store/slices/chatSlice';
 import { io } from 'socket.io-client';
+import * as SecureStore from 'expo-secure-store';
 import { ChatService } from '@/api/services/chatService';
 import { getDayLabel } from '@/utils/dateHelper';
 
@@ -24,36 +25,51 @@ export default function SupportChatScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
 
-  // For support, we use a unique ID based on the user's ID or a fixed constant
-  const supportRoomId = `SUPPORT_${user.id}`;
+  // For support, we use a unique ID based on the user's ID
+  const supportRoomId = `SUPPORT_${user?.id || 'guest'}`;
 
   useEffect(() => {
+    if (!user?.id) return;
     dispatch(fetchMessages(supportRoomId));
 
-    const socket = io(process.env.EXPO_PUBLIC_API_URL);
-    socket.emit('join_group', supportRoomId);
+    let socket: ReturnType<typeof io> | null = null;
+    let active = true;
 
-    socket.on('new_message', (msg) => {
-      if (msg.senderId !== user.id) {
-        dispatch(receiveMessage(msg));
-      }
-    });
+    (async () => {
+      const token = await SecureStore.getItemAsync('accessToken');
+      if (!active) return;
 
-    socket.on('typing', (data) => {
-      if (data.isSupport) setIsTyping(data.typing);
-    });
+      const baseUrl = process.env.EXPO_PUBLIC_API_URL?.replace('/api/v1', '') || '';
+      socket = io(baseUrl, {
+        auth: { token },
+        transports: ['websocket'],
+      });
 
-    return () => { socket.disconnect(); };
-  }, [supportRoomId]);
+      socket.on('new_message', (msg) => {
+        if (msg.senderId !== user?.id) {
+          dispatch(receiveMessage(msg));
+        }
+      });
+
+      socket.on('typing', (data) => {
+        if (data.isSupport) setIsTyping(data.typing);
+      });
+    })();
+
+    return () => {
+      active = false;
+      socket?.disconnect();
+    };
+  }, [supportRoomId, user?.id, dispatch]);
 
   const handleSend = async () => {
-    if (!text.trim()) return;
+    if (!text.trim() || !user?.id) return;
     
     // Optimistic Update
     const tempMsg = { 
       id: Date.now().toString(),
       content: text, 
-      senderId: user.id, 
+      senderId: user?.id, 
       type: 'sent', 
       createdAt: new Date().toISOString(),
       sender: { firstName: 'You' }

@@ -80,7 +80,7 @@ const [stats, setStats] = useState({
   // 3. The Master Initializer & Debouncer
   useEffect(() => {
     if (!token) {
-      router.push("/login");
+      router.push("/auth/login");
       return;
     }
 

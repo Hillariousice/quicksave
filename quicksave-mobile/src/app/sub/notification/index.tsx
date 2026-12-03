@@ -9,7 +9,11 @@ import { FontAwesome5, Feather, MaterialCommunityIcons } from '@expo/vector-icon
 import { Colors } from '@/theme/Colors';
 import { timeAgo } from '@/utils/time';
 import { useAppDispatch, useAppSelector } from '@/store';
-import { fetchNotifications } from '@/store/slices/notificationSlice';
+import {
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '@/store/slices/notificationSlice';
 
 
 
@@ -19,17 +23,25 @@ export default function NotificationsScreen() {
   const theme = colorScheme === 'dark' ? Colors.dark : Colors.light;
   const dispatch = useAppDispatch();
   const { items: notifications } = useAppSelector(state => state.notifications);
-  console.log('notify:', notifications)
- useEffect(() => {
+
+  useEffect(() => {
     dispatch(fetchNotifications());
-  }, []);
+  }, [dispatch]);
+
   const handleNotificationPress = (item: any) => {
-    if (item.type === 'PAYOUT_SCHEDULED') {
+    if (!item.isRead) {
+      dispatch(markNotificationRead(item.id));
+    }
+    if (item.type === 'PAYOUT_SCHEDULED' || item.type === 'PAYOUT_SENT') {
       router.push({ pathname: '/sub/notification/payout', params: { data: JSON.stringify(item) } });
-       } else if (item.type === 'CONTRIBUTION_CONFIRMED') {
+    } else if (item.type === 'CONTRIBUTION_CONFIRMED' || item.type === 'CONTRIBUTION_DUE') {
       router.push({ pathname: '/sub/notification/contribution', params: { data: JSON.stringify(item) } });
-     } else if (item.type === 'NEW_MEMBER') {
+    } else if (item.type === 'NEW_MEMBER' || item.type === 'GROUP_INVITE') {
       router.push({ pathname: '/sub/notification/new-member', params: { data: JSON.stringify(item) } });
+    } else if (item.type === 'INVESTMENT_MATURED' || item.type === 'INVESTMENT_YIELD_PAID' || item.type === 'BROKERAGE_ORDER_FILLED') {
+      router.push('/(tabs)/invest' as any);
+    } else if (item.type === 'SALARY_DISPENSED' || item.type === 'BUDGET_ALERT') {
+      router.push('/sub/budget' as any);
     }
   };
 
@@ -50,8 +62,8 @@ export default function NotificationsScreen() {
           <FontAwesome5 name="arrow-left" size={18} color={theme.primary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.primary }]}>Notifications</Text>
-        <TouchableOpacity>
-          <Text style={[styles.markRead, { color: theme.textSecondary }]}>Mark all read</Text>
+        <TouchableOpacity onPress={() => dispatch(markAllNotificationsRead())}>
+          <Text style={[styles.markRead, { color: theme.primary }]}>Mark all read</Text>
         </TouchableOpacity>
       </View>
 
@@ -60,6 +72,11 @@ export default function NotificationsScreen() {
         contentContainerStyle={styles.listContent}
         data={notifications}
         keyExtractor={item => item.id}
+        ListEmptyComponent={
+          <Text style={{ textAlign: 'center', color: theme.textSecondary, marginTop: 40 }}>
+            No notifications yet.
+          </Text>
+        }
         renderItem={({ item }) => {
           const iconConfig = getIconConfig(item.type);
           return (

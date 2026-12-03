@@ -4,6 +4,7 @@ import { validate } from '../middleware/validate';
 import { requireKycTier1 } from '../middleware/requireKycTier1';
 import { createGroupSchema, generateRotationSchema, getGroupSchema, groupParamsSchema, joinGroupSchema, updateStatusSchema } from '../modules/group/group.schema';
 import { createGroup, joinGroup, getGroupDetails, getGroupMembers, generateRotation, getRotationSchedule, getActivityFeed, updateGroupStatus, makeContribution, triggerPayout,inviteMembers, getMyGroups, syncOfflineContributions } from '../controllers/group/group.controller';
+import { getGroupProtection, depositGroupCollateral, bidForEarlySlot, triggerAutoCollect, clearMemberArrears } from '../controllers/group/protection.controller';
 import { searchUsers } from '../controllers/user/user.controller';
 
 
@@ -33,5 +34,12 @@ router.post('/:id/invites', inviteMembers);
 
 // 👉 Add the new route!
 router.post('/sync-contributions', syncOfflineContributions);
+
+// Anti-Default Protection & Exposure Math
+router.get('/:id/protection', getGroupProtection);
+router.post('/:id/collateral', requireKycTier1, depositGroupCollateral);
+router.post('/:id/slot-bid', requireKycTier1, bidForEarlySlot);
+router.post('/:id/auto-collect', triggerAutoCollect);
+router.post('/:id/clear-arrears', requireKycTier1, clearMemberArrears);
 
 export default router;

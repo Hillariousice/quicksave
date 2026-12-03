@@ -16,13 +16,16 @@ export default function GroupsDirectoryPage() {
   const [editName, setEditName] = useState("");
   const [editStatus, setEditStatus] = useState("");
   const [formLoading, setFormLoading] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   // We check if running in browser to safely get localStorage
   const token = typeof window !== "undefined" ? localStorage.getItem("adminAccessToken") : null;
 
   const fetchGroups = useCallback(() => {
     if (!token) {
-      router.push("/login");
+      router.push("/auth/login");
       return;
     }
     
@@ -137,12 +140,26 @@ export default function GroupsDirectoryPage() {
           <p className="text-gray-500 text-sm">Manage and monitor all active savings groups.</p>
         </div>
         <div className="flex gap-4">
-          <button className="flex items-center gap-2 bg-gray-100 dark:bg-[#11181C] border border-gray-200 dark:border-gray-800 px-4 py-2 rounded-lg text-sm font-bold text-gray-700 dark:text-gray-300">
-            <Filter className="w-4 h-4" /> Status: All
-          </button>
-          <button className="flex items-center gap-2 bg-[#FF8C00] px-4 py-2 rounded-lg text-sm font-bold text-black transition-colors hover:bg-[#e67e00]">
-            <Plus className="w-4 h-4" /> New Group
-          </button>
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="bg-gray-100 dark:bg-[#11181C] border border-gray-200 dark:border-gray-800 px-4 py-2 rounded-lg text-sm font-bold text-gray-700 dark:text-gray-300 outline-none"
+          >
+            <option value="ALL">Status: All</option>
+            <option value="ACTIVE">Status: Active</option>
+            <option value="PENDING">Status: Pending</option>
+            <option value="PAUSED">Status: Paused</option>
+            <option value="COMPLETED">Status: Completed</option>
+          </select>
+          <Link
+            href="/dashboard/payouts"
+            className="flex items-center gap-2 bg-[#FF8C00] px-4 py-2 rounded-lg text-sm font-bold text-black transition-colors hover:bg-[#e67e00]"
+          >
+            <Plus className="w-4 h-4" /> Payouts
+          </Link>
         </div>
       </div>
 
@@ -164,7 +181,13 @@ export default function GroupsDirectoryPage() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={7} className="text-center py-10 text-gray-500">Loading groups...</td></tr>
-              ) : groups.map((g: any) => (
+              ) : (() => {
+                const filtered = statusFilter === "ALL" ? groups : groups.filter((g: any) => g.status === statusFilter);
+                const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+                if (paginated.length === 0) {
+                  return <tr><td colSpan={7} className="text-center py-10 text-gray-500">No groups found.</td></tr>;
+                }
+                return paginated.map((g: any) => (
                 <tr key={g.id} className="border-t border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/20 transition-colors">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
@@ -188,25 +211,47 @@ export default function GroupsDirectoryPage() {
                       <Link href={`/dashboard/groups/${g.id}`}>
                         <Eye className="w-4 h-4 text-gray-400 hover:text-[#FF8C00] cursor-pointer transition-colors" />
                       </Link>
-                      {/* 👉 FIX: Pass the specific group to the click handler! */}
                       <button onClick={() => openEditModal(g)}>
                         <Edit2 className="w-4 h-4 text-gray-400 hover:text-[#FF8C00] cursor-pointer transition-colors" />
                       </button>
                     </div>
                   </td>
                 </tr>
-              ))}
+              ));
+              })()}
             </tbody>
           </table>
         </div>
         
         {/* Pagination Footer */}
         <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-[#1A2126]">
-          <span className="text-xs text-gray-500">Showing 1-10 of 842 groups</span>
-          <div className="flex gap-2">
-            <button className="p-1 rounded bg-white dark:bg-[#11181C] border border-gray-200 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"><ChevronLeft className="w-4 h-4" /></button>
-            <button className="p-1 rounded bg-white dark:bg-[#11181C] border border-gray-200 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"><ChevronRight className="w-4 h-4" /></button>
-          </div>
+          {(() => {
+            const totalFiltered = (statusFilter === "ALL" ? groups : groups.filter((g: any) => g.status === statusFilter)).length;
+            const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+            const start = totalFiltered === 0 ? 0 : (page - 1) * pageSize + 1;
+            const end = Math.min(page * pageSize, totalFiltered);
+            return (
+              <>
+                <span className="text-xs text-gray-500">Showing {start}-{end} of {totalFiltered} groups</span>
+                <div className="flex gap-2">
+                  <button
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="p-1 rounded bg-white dark:bg-[#11181C] border border-gray-200 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="p-1 rounded bg-white dark:bg-[#11181C] border border-gray-200 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 disabled:opacity-40"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </>
+            );
+          })()}
         </div>
       </div>
     </div>
