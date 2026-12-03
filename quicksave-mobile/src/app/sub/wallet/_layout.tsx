@@ -9,6 +9,7 @@ export default function WalletLayout() {
             <Stack.Screen name="confirm-withdraw" options={{ headerShown: false }} />
             <Stack.Screen name="transaction-receipt" options={{ headerShown: false }} />
             <Stack.Screen name="transaction-history" options={{ headerShown: false }} />
+            <Stack.Screen name="swap" options={{ headerShown: false}} />
         </Stack>
     );
 }
